@@ -11,7 +11,7 @@
 ## 📦快速开始
 要求：.NET 9.0 [点击下载](https://dotnet.microsoft.com/en-us/download/dotnet/9.0)
 ```bash
-git clone https://github.com/Oriyuki123/HyacineCore
+git clone https://github.com/Oriyuki123/HyacineCore.git
 cd HyacineDH-Core
 dotnet run
 ```
@@ -34,7 +34,7 @@ dotnet run
 - [√] **成就** 
 
 - [ ] **更多**  - Coming soon...
-
+## 我想我给搞砸了⊙︿⊙
 ## 🙌鸣谢
 
 - Weedwacker 
