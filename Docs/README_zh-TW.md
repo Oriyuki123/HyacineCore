@@ -2,24 +2,22 @@
 
 **__專案開發中__**
 
-[EN](Docs/README_en-US.md) | [繁中](Docs/README_zh-TW.md) | [JP](Docs/README_ja-JP.md)
+[EN](README_en-US.md) | [繁中](README_zh-TW.md) | [JP](README_ja-JP.md)
 
 ## 📖介紹
-特徵：支援遊戲的4.0版本
-加入我們的聊天群組：[Discord](https://discord.gg/castoriceps)
+特徵：支援遊戲的4.7版本
+[原始儲存庫](https://github.com/OrihaWeave/HyacineDH-Core)
 
 ## 📦快速開始
 需求：.NET 9.0 [點選下載](https://dotnet.microsoft.com/en-us/download/dotnet/9.0)
-
 ```bash
 git clone https://github.com/DBKAHHK/HyacineDH-Core.git
 cd HyacineDH-Core
 dotnet run
-
 ```
 
 ## 📝使用說明
-如果你不想從原始碼編譯，請使用 [Releases](https://github.com/DBKAHHK/HyacineDH-Core/releases) 下載預先編譯的檔案。
+從[這裡](https://github.com/DimbreathBot/TurnBasedGameData)下載Resources資源並放置在同一目錄。
 
 ## 💡功能
 
@@ -34,7 +32,6 @@ dotnet run
 - [√] **忘卻之庭 & 虛構敘事 & 末日幻影**
 - [√] **異相仲裁**
 - [√] **成就**
-
 - [ ] **更多** - Coming soon...
 
 ## 🙌鳴謝
