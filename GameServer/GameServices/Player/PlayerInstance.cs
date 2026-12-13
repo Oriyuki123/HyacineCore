@@ -1,0 +1,572 @@
+﻿using HyacineCore.Server.Data;
+using HyacineCore.Server.Database;
+using HyacineCore.Server.Database.Avatar;
+using HyacineCore.Server.Database.Friend;
+using HyacineCore.Server.Database.Inventory;
+using HyacineCore.Server.Database.Player;
+using HyacineCore.Server.Database.Scene;
+using HyacineCore.Server.Database.Tutorial;
+using HyacineCore.Server.Enums.Avatar;
+using HyacineCore.Server.GameServer.Game.Activity;
+using HyacineCore.Server.GameServer.Game.Avatar;
+using HyacineCore.Server.GameServer.Game.Battle;
+using HyacineCore.Server.GameServer.Game.ChallengePeak;
+using HyacineCore.Server.GameServer.Game.Challenge;
+using HyacineCore.Server.GameServer.Game.Friend;
+using HyacineCore.Server.GameServer.Game.Gacha;
+using HyacineCore.Server.GameServer.Game.Inventory;
+using HyacineCore.Server.GameServer.Game.Lineup;
+using HyacineCore.Server.GameServer.Game.Mail;
+using HyacineCore.Server.GameServer.Game.Message;
+using HyacineCore.Server.GameServer.Game.Mission;
+using HyacineCore.Server.GameServer.Game.Player.Components;
+using HyacineCore.Server.GameServer.Game.Quest;
+using HyacineCore.Server.GameServer.Game.Raid;
+using HyacineCore.Server.GameServer.Game.Scene;
+using HyacineCore.Server.GameServer.Game.Shop;
+using HyacineCore.Server.GameServer.Game.Sync.Player;
+using HyacineCore.Server.GameServer.Game.Task;
+using HyacineCore.Server.GameServer.Server;
+using HyacineCore.Server.GameServer.Server.Packet.Send.Player;
+using HyacineCore.Server.GameServer.Server.Packet.Send.PlayerSync;
+using HyacineCore.Server.Kcp;
+using HyacineCore.Server.Proto;
+using HyacineCore.Server.Util;
+using static HyacineCore.Server.GameServer.Plugin.Event.PluginEvent;
+using OfferingManager = HyacineCore.Server.GameServer.Game.Inventory.OfferingManager;
+using HyacineCore.Server.GameServer.Server.Packet.Send.Activity;
+
+namespace HyacineCore.Server.GameServer.Game.Player;
+
+public partial class PlayerInstance(PlayerData data)
+{
+    #region Managers
+
+    #region Basic Managers
+
+    public AvatarManager? AvatarManager { get; private set; }
+    public LineupManager? LineupManager { get; private set; }
+    public InventoryManager? InventoryManager { get; private set; }
+    public BattleManager? BattleManager { get; private set; }
+    public SceneSkillManager? SceneSkillManager { get; private set; }
+    public BattleInstance? BattleInstance { get; set; }
+
+    #endregion
+
+    #region Shopping Managers
+
+    public GachaManager? GachaManager { get; private set; }
+    public ShopService? ShopService { get; private set; }
+    public OfferingManager? OfferingManager { get; private set; }
+
+    #endregion
+
+    #region Quest & Mission Managers
+    public DailyActiveManager? DailyActiveManager { get; set; } // [新增] 日常任务管理器
+    public MissionManager? MissionManager { get; private set; }
+    public QuestManager? QuestManager { get; private set; }
+    public RaidManager? RaidManager { get; private set; }
+    public StoryLineManager? StoryLineManager { get; private set; }
+    public MessageManager? MessageManager { get; private set; }
+    public TaskManager? TaskManager { get; private set; }
+
+    #endregion
+
+    #region Activity Managers
+
+    public ActivityManager? ActivityManager { get; private set; }
+
+    #endregion
+
+    #region Others
+
+    public MailManager? MailManager { get; private set; }
+    public FriendManager? FriendManager { get; private set; }
+    public ChallengeManager? ChallengeManager { get; private set; }
+    public ChallengePeakManager? ChallengePeakManager { get; private set; }
+
+    #endregion
+
+    #endregion
+
+    #region Datas
+
+    public PlayerData Data { get; set; } = data;
+    public PlayerUnlockData? PlayerUnlockData { get; private set; }
+    public FriendRecordData? FriendRecordData { get; private set; }
+    public SceneData? SceneData { get; private set; }
+    public HeartDialData? HeartDialData { get; private set; }
+    public TutorialData? TutorialData { get; private set; }
+    public TutorialGuideData? TutorialGuideData { get; private set; }
+    public BattleCollegeData? BattleCollegeData { get; private set; }
+    public ServerPrefsData? ServerPrefsData { get; private set; }
+    public SceneInstance? SceneInstance { get; private set; }
+    public List<BasePlayerComponent> Components { get; } = [];
+    public int Uid { get; set; }
+    public Connection? Connection { get; set; }
+    public bool Initialized { get; set; }
+    public bool IsNewPlayer { get; set; }
+    public int NextBattleId { get; set; } = 0;
+    public int ChargerNum { get; set; } = 0;
+
+    #endregion
+
+    #region Initializers
+
+    public PlayerInstance(int uid) : this(new PlayerData { Uid = uid })
+    {
+        // new player
+        IsNewPlayer = true;
+        Data.NextStaminaRecover = Extensions.GetUnixSec() + GameConstants.STAMINA_RESERVE_RECOVERY_TIME;
+        Data.Level = ConfigManager.Config.ServerOption.StartTrailblazerLevel;
+
+        DatabaseHelper.SaveInstance(Data);
+
+
+        var t = System.Threading.Tasks.Task.Run(async () =>
+        {
+            await InitialPlayerManager();
+
+            await AddAvatar(8001);
+            await AddAvatar(1001);
+            if (ConfigManager.Config.ServerOption.EnableMission)
+            {
+                await LineupManager!.AddSpecialAvatarToCurTeam(10010050);
+            }
+            else
+            {
+                await LineupManager!.AddAvatarToCurTeam(8001);
+                Data.CurrentGender = Gender.Man;
+                Data.CurBasicType = 8001;
+            }
+        });
+        t.Wait();
+
+        Initialized = true;
+    }
+
+    private async ValueTask InitialPlayerManager()
+    {
+        Uid = Data.Uid;
+        ActivityManager = new ActivityManager(this);
+        AvatarManager = new AvatarManager(this)
+        {
+            AvatarData =
+            {
+                DatabaseVersion = GameConstants.AvatarDbVersion
+            }
+        };
+
+        LineupManager = new LineupManager(this);
+        InventoryManager = new InventoryManager(this);
+        BattleManager = new BattleManager(this);
+        SceneSkillManager = new SceneSkillManager(this);
+        MissionManager = new MissionManager(this);
+        GachaManager = new GachaManager(this);
+        MessageManager = new MessageManager(this);
+        MailManager = new MailManager(this);
+        FriendManager = new FriendManager(this);
+        ShopService = new ShopService(this);
+        ChallengeManager = new ChallengeManager(this);
+        ChallengePeakManager = new ChallengePeakManager(this);
+        TaskManager = new TaskManager(this);
+        RaidManager = new RaidManager(this);
+        StoryLineManager = new StoryLineManager(this);
+        QuestManager = new QuestManager(this);
+        // [新增] 初始化日常任务管理器
+        DailyActiveManager = new DailyActiveManager(this);
+        OfferingManager = new OfferingManager(this);
+
+        PlayerUnlockData = InitializeDatabase<PlayerUnlockData>();
+        SceneData = InitializeDatabase<SceneData>();
+        HeartDialData = InitializeDatabase<HeartDialData>();
+        TutorialData = InitializeDatabase<TutorialData>();
+        TutorialGuideData = InitializeDatabase<TutorialGuideData>();
+        ServerPrefsData = InitializeDatabase<ServerPrefsData>();
+        BattleCollegeData = InitializeDatabase<BattleCollegeData>();
+        FriendRecordData = InitializeDatabase<FriendRecordData>();
+
+        if (Components.OfType<SwitchHandComponent>().FirstOrDefault() == null)
+            Components.Add(new SwitchHandComponent(this));
+
+        if ((int)(ServerPrefsData.Version * 1000) != GameConstants.GameVersionInt)
+        {
+            ServerPrefsData.ServerPrefsDict.Clear();
+            ServerPrefsData.Version = GameConstants.GameVersionInt / 1000d;
+        }
+
+        Data.LastActiveTime = Extensions.GetUnixSec();
+
+        foreach (var avatar in AvatarManager?.AvatarData.FormalAvatars ?? [])
+        foreach (var path in avatar.PathInfos.Values)
+        foreach (var skill in path.GetSkillTree())
+        {
+            GameData.AvatarSkillTreeConfigData.TryGetValue(skill.Key * 100 + 1, out var config);
+            if (config == null) continue;
+            path.GetSkillTree()[skill.Key] = Math.Min(skill.Value, config.MaxLevel); // limit skill level
+        }
+
+        foreach (var info in LineupManager!.GetAllLineup().SelectMany(lineupInfo => lineupInfo.BaseAvatars ?? []))
+        {
+            if (info.SpecialAvatarId > 0 &&
+                GameData.SpecialAvatarData.TryGetValue(info.SpecialAvatarId, out var excel))
+            {
+                info.SpecialAvatarId = excel.SpecialAvatarID;
+                AvatarManager!.GetTrialAvatar(excel.SpecialAvatarID)?.CheckLevel(Data.WorldLevel);
+            }
+
+            if (info.SpecialAvatarId > 0 &&
+                GameData.SpecialAvatarData.TryGetValue(info.SpecialAvatarId * 10 + 0, out var e))
+                AvatarManager!.GetTrialAvatar(e.SpecialAvatarID)?.CheckLevel(Data.WorldLevel);
+        }
+
+        if (ConfigManager.Config.ServerOption.EnableMission) await MissionManager!.AcceptMainMissionByCondition();
+
+        if (!ConfigManager.Config.ServerOption.EnableMission &&
+            ConfigManager.Config.ServerOption.EnableMessage)
+            await MessageManager!.BootstrapStandaloneMode();
+
+        foreach (var friendDevelopmentInfoPb in FriendRecordData.DevelopmentInfos.ToArray())
+            if (Extensions.GetUnixSec() - friendDevelopmentInfoPb.Time >=
+                TimeSpan.TicksPerDay * 7 / TimeSpan.TicksPerSecond)
+                FriendRecordData.DevelopmentInfos.Remove(friendDevelopmentInfoPb);
+
+        await QuestManager!.AcceptQuestByCondition();
+    }
+
+    public T InitializeDatabase<T>() where T : BaseDatabaseDataHelper, new()
+    {
+        var instance = DatabaseHelper.Instance?.GetInstanceOrCreateNew<T>(Uid);
+        return instance!;
+    }
+
+    #endregion
+
+    #region Network
+
+    public async ValueTask OnGetToken()
+    {
+        if (!Initialized) await InitialPlayerManager();
+    }
+
+    public async ValueTask OnLogin()
+    {
+        await SendPacket(new PacketStaminaInfoScNotify(this));
+
+        ChallengeManager?.ResurrectInstance();
+        if (StoryLineManager != null)
+            await StoryLineManager.OnLogin();
+
+        if (RaidManager != null)
+            await RaidManager.OnLogin();
+
+        if (LineupManager!.GetCurLineup() != null) // null -> ignore(new player)
+        {
+            if (LineupManager!.GetCurLineup()!.IsExtraLineup() &&
+                RaidManager!.RaidData.CurRaidId == 0 && StoryLineManager!.StoryLineData.CurStoryLineId == 0 &&
+                ChallengeManager!.ChallengeInstance == null) // do not use extra lineup when login
+            {
+                LineupManager!.SetExtraLineup(ExtraLineupType.LineupNone, []);
+                if (LineupManager!.GetCurLineup()!.IsExtraLineup()) await LineupManager!.SetCurLineup(0);
+            }
+
+            foreach (var lineup in LineupManager.LineupData.Lineups)
+            {
+                if (lineup.Value.BaseAvatars!.Count >= 5)
+                    lineup.Value.BaseAvatars = lineup.Value.BaseAvatars.GetRange(0, 4);
+
+                foreach (var avatar in lineup.Value.BaseAvatars!)
+                    if (avatar.BaseAvatarId > 10000)
+                    {
+                        GameData.SpecialAvatarData.TryGetValue(avatar.BaseAvatarId, out var special);
+                        if (special != null)
+                        {
+                            avatar.SpecialAvatarId = special.SpecialAvatarID;
+                            avatar.BaseAvatarId = special.AvatarID;
+                        }
+                        else
+                        {
+                            GameData.SpecialAvatarData.TryGetValue(avatar.BaseAvatarId * 10 + Data.WorldLevel,
+                                out special);
+                            if (special != null)
+                            {
+                                avatar.SpecialAvatarId = special.SpecialAvatarID;
+                                avatar.BaseAvatarId = special.AvatarID;
+                            }
+                        }
+                    }
+            }
+
+            foreach (var avatar in LineupManager.GetCurLineup()!.BaseAvatars!)
+            {
+                var avatarData = AvatarManager!.GetFormalAvatar(avatar.BaseAvatarId);
+                if (avatarData is { CurrentHp: <= 0 })
+                    // revive
+                    avatarData.CurrentHp = 2000;
+            }
+        }
+        this.ActivityManager?.UpdateLoginDays();
+        await LoadScene(Data.PlaneId, Data.FloorId, Data.EntryId, Data.Pos!, Data.Rot!, false);
+        if (SceneInstance == null) await EnterScene(2000101, 0, false);
+ 		
+ 		
+		if (ActivityManager != null)
+    {
+       // 使用 Packet 类进行装箱
+         await SendPacket(new PacketGetLoginActivityScRsp(ActivityManager.GetLoginInfo()));
+    }
+        if (DailyActiveManager != null)
+        {
+            // 1. 触发检查：确保登录时就完成跨天重置或初始化
+            // 这样玩家如果跨过凌晨4点登录，任务会立刻刷新
+            var dailyInfo = DailyActiveManager.GetDailyActiveInfo();
+
+            // 2. 主动推送 3327 通知包 (DailyActiveInfoNotify)
+            // 这样客户端进度条会立刻显示正确的分数
+            await DailyActiveManager.SyncDailyActiveNotify();
+        }
+
+        await TrySendWelcomeMailAsync();
+        InvokeOnPlayerLogin(this);
+    }
+
+    private static readonly HyacineCore.Server.Util.Logger PlayerLogger = new("Player");
+
+    /// <summary>
+    ///     Push the version-overlay watermark (uid / nickname / server) to the client.
+    ///     Re-sent on login and whenever the nickname changes.
+    /// </summary>
+    public async ValueTask SendWatermarkAsync()
+    {
+        try
+        {
+            if (Connection != null) await Connection.ClientLua.SendWatermarkAsync();
+        }
+        catch (Exception e)
+        {
+            PlayerLogger.Warn($"Send watermark failed: {e.Message}");
+        }
+    }
+
+    public void OnLogoutAsync()
+    {
+        InvokeOnPlayerLogout(this);
+    }
+
+    public async ValueTask SendPacket(BasePacket packet)
+    {
+        if (Connection?.IsOnline == true) await Connection.SendPacket(packet);
+    }
+
+    #endregion
+
+    #region Actions
+
+    public async ValueTask SetPlayerHeadFrameId(uint headFrameId, long expireTime)
+    {
+        Data.HeadFrame = new PlayerHeadFrameInfo
+        {
+            HeadFrameId = headFrameId,
+            HeadFrameExpireTime = expireTime
+        };
+
+        await SendPacket(new PacketPlayerSyncScNotify([new PlayerBoardSync(this)]));
+    }
+
+    public async ValueTask ChangeAvatarPathType(int baseAvatarId, MultiPathAvatarTypeEnum type)
+    {
+        FormalAvatarInfo avatar;
+        if (baseAvatarId == 8001)
+        {
+            var id = (int)((int)type + Data.CurrentGender - 1);
+            if (Data.CurBasicType == id) return;
+            Data.CurBasicType = id;
+            avatar = AvatarManager!.GetHero()!;
+            // Set avatar path
+            avatar.AvatarId = id;
+            avatar.ValidateHero(Data.CurrentGender);
+            avatar.SetCurSp(0, LineupManager!.GetCurLineup()!.IsExtraLineup());
+            // Save new skill tree
+            avatar.CheckPathSkillTree();
+            await SendPacket(new PacketAvatarPathChangedNotify(8001, (MultiPathAvatarType)id));
+            await SendPacket(new PacketPlayerSyncScNotify(AvatarManager!.GetHero()!));
+        }
+        else
+        {
+            avatar = AvatarManager!.GetFormalAvatar(baseAvatarId)!;
+            avatar.AvatarId = (int)type;
+            avatar.SetCurSp(0, LineupManager!.GetCurLineup()!.IsExtraLineup());
+            // Save new skill tree
+            avatar.CheckPathSkillTree();
+            await SendPacket(new PacketAvatarPathChangedNotify((uint)avatar.BaseAvatarId, (MultiPathAvatarType)type));
+            await SendPacket(new PacketPlayerSyncScNotify(avatar));
+        }
+
+        // check if avatar is in scene
+        if (SceneInstance != null)
+        {
+            var avatarScene =
+                SceneInstance.AvatarInfo.Values.FirstOrDefault(x => x.AvatarInfo.BaseAvatarId == baseAvatarId);
+            if (avatarScene == null) return;
+
+            await avatarScene.ClearAllBuff();
+        }
+    }
+
+    public async ValueTask ChangeAvatarSkin(int avatarId, int skinId)
+    {
+        PlayerUnlockData!.Skins.TryGetValue(avatarId, out var skins);
+        if (skins != null && (skins.Contains(skinId) || skinId == 0))
+        {
+            var avatar = AvatarManager!.GetFormalAvatar(avatarId)!;
+            avatar.GetPathInfo(avatarId)!.Skin = skinId;
+            await SendPacket(new PacketPlayerSyncScNotify(avatar));
+        }
+    }
+
+    public async ValueTask<FormalAvatarInfo> MarkAvatar(int avatarId, bool isMarked, bool sendPacket = true)
+    {
+        var avatar = AvatarManager!.GetFormalAvatar(avatarId)!;
+        avatar.IsMarked = isMarked;
+        if (sendPacket) await SendPacket(new PacketPlayerSyncScNotify(avatar));
+        return avatar;
+    }
+
+    public async ValueTask AddAvatar(int avatarId, bool sync = true, bool notify = true)
+    {
+        await AvatarManager!.AddAvatar(avatarId, sync, notify);
+    }
+
+    public async ValueTask SpendStamina(int staminaCost)
+    {
+        Data.Stamina -= staminaCost;
+        await SendPacket(new PacketStaminaInfoScNotify(this));
+    }
+
+    public void OnAddExp()
+    {
+        GameData.PlayerLevelConfigData.TryGetValue(Data.Level, out var config);
+        GameData.PlayerLevelConfigData.TryGetValue(Data.Level + 1, out var config2);
+        if (config == null || config2 == null) return;
+        var nextExp = config2.PlayerExp - config.PlayerExp;
+
+        while (Data.Exp >= nextExp)
+        {
+            Data.Exp -= nextExp;
+            Data.Level++;
+            GameData.PlayerLevelConfigData.TryGetValue(Data.Level, out config);
+            GameData.PlayerLevelConfigData.TryGetValue(Data.Level + 1, out config2);
+            if (config == null || config2 == null) break;
+            nextExp = config2.PlayerExp - config.PlayerExp;
+        }
+
+        OnLevelChange();
+    }
+
+    public void OnLevelChange()
+    {
+        if (!ConfigManager.Config.ServerOption.AutoUpgradeWorldLevel) return;
+        var worldLevel = 0;
+        foreach (var level in GameConstants.UpgradeWorldLevel)
+            if (level <= Data.Level)
+                worldLevel++;
+
+        if (Data.WorldLevel != worldLevel) Data.WorldLevel = worldLevel;
+    }
+
+    public async ValueTask OnStaminaRecover()
+    {
+        var sendPacket = false;
+        while (Data.NextStaminaRecover <= Extensions.GetUnixSec())
+        {
+            if (Data.Stamina >= GameConstants.MAX_STAMINA)
+            {
+                if (Data.StaminaReserve >= GameConstants.MAX_STAMINA_RESERVE) // needn't recover
+                    break;
+                Data.StaminaReserve = Math.Min(Data.StaminaReserve + 1, GameConstants.MAX_STAMINA_RESERVE);
+            }
+            else
+            {
+                Data.Stamina++;
+            }
+
+            Data.NextStaminaRecover = Data.NextStaminaRecover + (Data.Stamina >= GameConstants.MAX_STAMINA
+                ? GameConstants.STAMINA_RESERVE_RECOVERY_TIME
+                : GameConstants.STAMINA_RECOVERY_TIME);
+            sendPacket = true;
+        }
+
+        if (sendPacket) await SendPacket(new PacketStaminaInfoScNotify(this));
+    }
+
+    private async ValueTask TrySendWelcomeMailAsync()
+    {
+        if (!IsNewPlayer || MailManager == null)
+            return;
+
+        var config = ConfigManager.Config.ServerOption.WelcomeMail;
+        if (!config.Enable)
+            return;
+
+        var rewards = config.Rewards
+            .Where(x => x.ItemId > 0 && x.Count > 0)
+            .Select(x => new ItemData
+            {
+                ItemId = x.ItemId,
+                Count = x.Count
+            })
+            .ToList();
+
+        var expiredDay = Math.Max(config.ExpiredDay, 1);
+        if (rewards.Count > 0)
+        {
+            await MailManager.SendMail(config.Sender, config.Title, config.Content, config.TemplateId, rewards, expiredDay);
+        }
+        else
+        {
+            await MailManager.SendMail(config.Sender, config.Title, config.Content, config.TemplateId, expiredDay);
+        }
+
+        IsNewPlayer = false;
+        DatabaseHelper.ToSaveUidList.SafeAdd(Uid);
+    }
+
+    public async ValueTask OnHeartBeat()
+    {
+        await OnStaminaRecover();
+
+        InvokeOnPlayerHeartBeat(this);
+        if (MissionManager != null)
+            await MissionManager.HandleAllFinishType();
+
+        if (SceneInstance != null)
+            await SceneInstance.OnHeartBeat();
+
+        if (OfferingManager != null)
+            await OfferingManager.UpdateOfferingData();
+
+        DatabaseHelper.ToSaveUidList.SafeAdd(Uid);
+    }
+
+    public T GetComponent<T>() where T : BasePlayerComponent
+    {
+        return Components.OfType<T>().FirstOrDefault() ??
+               throw new InvalidOperationException($"Component {typeof(T)} not found.");
+    }
+
+    #endregion
+
+    #region Serialization
+
+    public PlayerBasicInfo ToProto()
+    {
+        return Data.ToProto();
+    }
+
+    public PlayerSimpleInfo ToSimpleProto()
+    {
+        return Data.ToSimpleProto(FriendOnlineStatus.Online);
+    }
+
+    #endregion
+}

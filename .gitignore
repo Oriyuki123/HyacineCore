@@ -1,0 +1,56 @@
+# ----------------------------
+# Build artifacts (.NET/C#)
+# ----------------------------
+**/[Bb]in/
+**/[Oo]bj/
+artifacts/
+TestResults/
+*.nupkg
+*.snupkg
+
+# ----------------------------
+# IDE / editor temporary files
+# ----------------------------
+.vs/
+.idea/
+.vscode/
+.claude/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.DotSettings.user
+
+# ----------------------------
+# Runtime logs / cache / local state
+# ----------------------------
+Config/Logs/
+Config/Database/
+*.log
+*.log.*
+
+# SQLite / local db runtime files
+*.db
+*.db-shm
+*.db-wal
+
+# ----------------------------
+# OS junk
+# ----------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+# ----------------------------
+# Script / binary output
+# ----------------------------
+*.py
+scripts/
+*.1
+Resources/
+# ----------------------------
+# Game data caches (not source)
+# ----------------------------
+Config/Resource.cache
+tools/**/bin/
+tools/**/obj/
+*.tar.gz

@@ -1,0 +1,121 @@
+{
+  "HttpServer": {
+    "BindAddress": "0.0.0.0",
+    "PublicAddress": "127.0.0.1",
+    "Port": 21000,
+    "UseSSL": false,
+    "SendHotfix": true,
+    "UseFetchRemoteHotfix": false
+  },
+  "KeyStore": {
+    "KeyStorePath": "certificate.p12",
+    "KeyStorePassword": "123456"
+  },
+  "GameServer": {
+    "BindAddress": "0.0.0.0",
+    "PublicAddress": "127.0.0.1",
+    "Port": 23301,
+    "GameServerId": "hyacine_core",
+    "GameServerName": "HyacineCore",
+    "GameServerDescription": "A re-implementation of StarRail server",
+    "UsePacketEncryption": true
+  },
+  "Path": {
+    "ResourcePath": "Resources",
+    "ConfigPath": "Config",
+    "GameDataPath": "Config/GameData",
+    "KeyPath": "Config/Keys",
+    "DatabasePath": "Config/Database",
+    "LogPath": "Config/Logs",
+    "PluginPath": "Config/Plugins"
+  },
+  "Database": {
+    "DatabaseType": "sqlite",
+    "DatabaseName": "hyacinecore.db",
+    "MySqlHost": "127.0.0.1",
+    "MySqlPort": 3306,
+    "MySqlUser": "root",
+    "MySqlPassword": "123456",
+    "MySqlDatabase": "hyacinecore"
+  },
+  "ServerOption": {
+    "StartTrailblazerLevel": 1,
+    "AutoUpgradeWorldLevel": true,
+    "EnableMission": false,
+    "EnableMessage": true,
+    "EnableQuest": true,
+    "AutoLightSection": true,
+    "Language": "CHS",
+    "FallbackLanguage": "EN",
+    "DefaultPermissions": [
+      "*"
+    ],
+    "ServerAnnounce": {
+      "EnableAnnounce": false,
+      "AnnounceContent": "Welcome to HyacineCore!"
+    },
+    "WelcomeMail": {
+      "Enable": false,
+      "Sender": "HyacineCore",
+      "Title": "Welcome to HyacineCore!",
+      "Content": "Welcome aboard.",
+      "TemplateId": 1,
+      "ExpiredDay": 3650,
+      "Rewards": []
+    },
+    "ServerProfile": {
+      "Name": "HyacineLover",
+      "Uid": 5201314,
+      "Signature": "Type /help for a list of commands",
+      "Level": 70,
+      "HeadIcon": 200139,
+      "ChatBubbleId": 220008,
+      "PersonalCardId": 253001,
+      "AssistInfo": [
+        {
+          "AvatarId": 1409,
+          "Level": 80,
+          "SkinId": 0
+        }
+      ]
+    },
+    "AutoCreateUser": true,
+    "LogOption": {
+      "EnableGamePacketLog": false,
+      "LogPacketToConsole": false,
+      "ShowKcpHandShake": false,
+      "ShowTimeInLog": true,
+      "DisableLogDetailPacket": false,
+      "SavePersonalDebugFile": false,
+      "ShowResourceCacheLoadingItemLog": false
+    },
+    "ServerConfig": {
+      "RunDispatch": true,
+      "FromDispatchBaseUrl": "",
+      "RunGateway": true,
+      "Regions": []
+    },
+    "ChallengePeak": {
+      "SelectedGroupId": 4
+    },
+    "FarmingDropRate": 1,
+    "UseCache": true,
+    "Watermark": {
+      "ConfigVersion": 2,
+      "Enabled": true,
+      "Line1": "{nickname} · UID:{uid}",
+      "Line2": "{serverName} | {version}",
+      "FontSize": 18,
+      "Gradient": true,
+      "GradientStartColor": "#8BE9FD",
+      "GradientEndColor": "#BD93F9"
+    },
+    "ServerTime": {
+      "EnableFakeServerTime": false,
+      "FixedDate": "today"
+    }
+  },
+  "MuipServer": {
+    "AdminKey": "3747910f-f7c7-4539-ae6d-e53c9819f888"
+  }
+}
