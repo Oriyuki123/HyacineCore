@@ -5,8 +5,8 @@
 [EN](Docs/README_en-US.md) | [繁中](Docs/README_zh-TW.md) | [JP](Docs/README_ja-JP.md)
 
 ## 📖介绍
-特征：支持游戏的4.0版本
-加入我们的聊天群组：[Discord](https://discord.gg/castoriceps)
+特征：支持游戏的4.7版本
+ [原仓库](https://github.com/OrihaWeave/HyacineDH-Core)
 
 ## 📦快速开始
 要求：.NET 9.0 [点击下载](https://dotnet.microsoft.com/en-us/download/dotnet/9.0)
@@ -17,8 +17,7 @@ dotnet run
 ```
 
 ## 📝使用说明
-如果你不想从源代码编译，请使用 [Releases](https://github.com/DBKAHHK/HyacineDH-Core/releases) 下载预编译的文件。
-或也可从[Actions](https://github.com/DBKAHHK/HyacineDH-Core/actions)下载最新源码版的构建。从[这里](https://github.com/DimbreathBot/TurnBasedGameData)下载Resources资源并放置在同目录。
+从[这里](https://github.com/DimbreathBot/TurnBasedGameData)下载Resources资源并放置在同目录。
 
 ## 💡功能
 
