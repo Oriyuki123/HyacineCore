@@ -11,7 +11,7 @@ Features: Supports game version 4.7
 ## 📦Quick Start
 Requirements: .NET 9.0 [Click to download](https://dotnet.microsoft.com/en-us/download/dotnet/9.0)
 ```bash
-git clone https://github.com/DBKAHHK/HyacineDH-Core.git
+git clone https://github.com/Oriyuki123/HyacineCore.git
 cd HyacineDH-Core
 dotnet run
 ```
