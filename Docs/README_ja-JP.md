@@ -11,7 +11,7 @@
 ## 📦クイックスタート
 要件: .NET 9.0 [ダウンロードはこちら](https://dotnet.microsoft.com/en-us/download/dotnet/9.0)
 ```bash
-git clone https://github.com/DBKAHHK/HyacineDH-Core.git
+git clone https://github.com/Oriyuki123/HyacineCore.git
 cd HyacineDH-Core
 dotnet run
 ```
